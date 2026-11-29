@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -282,30 +283,8 @@ fun SettingsScreen(
         ModalBottomSheet(
             onDismissRequest = { showDurationPicker = false },
             sheetState = sheetState,
-            containerColor = Color(0xFF111315),
-            scrimColor = Color.Black.copy(alpha = 0.5f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
-            ) {
-                DurationPickerSlider(
-                    currentDurationMs = settings.autoDeleteDurationMs,
-                    onDurationSelected = { ms ->
-                        scope.launch { settingsRepo.setAutoDeleteDurationMs(ms) }
-                    }
-                )
-            }
-        }
-    }
-    if (showDurationPicker) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
-            onDismissRequest = { showDurationPicker = false },
-            sheetState = sheetState,
-            containerColor = Color(0xFF111315),
-            scrimColor = Color.Black.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)
         ) {
             Column(
                 modifier = Modifier
@@ -333,6 +312,7 @@ fun CalibrationScreen(
     settingsRepo: com.memento.data.settings.SettingsRepository
 ) {
     var isPreviewOn by remember { mutableStateOf(false) }
+    val maxScreenWidthDp = LocalConfiguration.current.screenWidthDp
 
     // Use a SideEffect to trigger layout updates seamlessly without tearing down the window
     androidx.compose.runtime.SideEffect {
@@ -455,9 +435,9 @@ fun CalibrationScreen(
                 SettingsSection(title = "Width") {
                     Text("${settings.pillWidthDp} dp", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Slider(
-                        value = settings.pillWidthDp.toFloat(),
+                        value = settings.pillWidthDp.coerceAtMost(maxScreenWidthDp).toFloat(),
                         onValueChange = { value -> scope.launch { settingsRepo.setPillWidth(value.toInt()) } },
-                        valueRange = 250f..400f
+                        valueRange = 200f..(maxScreenWidthDp.toFloat().coerceAtLeast(300f))
                     )
                 }
             }

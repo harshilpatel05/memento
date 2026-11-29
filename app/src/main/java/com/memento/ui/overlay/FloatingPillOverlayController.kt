@@ -169,8 +169,12 @@ class FloatingPillOverlayController(
 
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    callbacks.onDismissKeep()
-                    hide()
+                    // Only auto-dismiss on outside touch during normal operations (autoHideDelayMs != null)
+                    // In live preview mode (autoHideDelayMs == null), outside touches on settings sliders should not hide the preview!
+                    if (autoHideDelayMs != null) {
+                        callbacks.onDismissKeep()
+                        hide()
+                    }
                     true
                 } else {
                     false

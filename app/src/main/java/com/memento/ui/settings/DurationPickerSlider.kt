@@ -14,19 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,12 +29,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -87,63 +81,31 @@ fun DurationPickerSlider(
     val initialIndex = durationSteps.indexOfFirst { it.ms >= currentDurationMs }.coerceAtLeast(0)
     val totalSteps = durationSteps.size - 1
 
-    var isDragging by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableFloatStateOf(initialIndex.toFloat() / totalSteps) }
-    val animatedProgress = remember { Animatable(dragProgress) }
-
-    LaunchedEffect(isDragging) {
-        if (!isDragging) {
-            animatedProgress.animateTo(dragProgress, spring(dampingRatio = 0.8f, stiffness = 400f))
-        } else {
-            animatedProgress.snapTo(dragProgress)
-        }
-    }
+    val animatedProgress = remember { Animatable(initialIndex.toFloat() / totalSteps) }
 
     val currentStepIndex = (animatedProgress.value * totalSteps).roundToInt().coerceIn(0, totalSteps)
     val currentStep = durationSteps[currentStepIndex]
 
-    // Dynamic colors
-    val startColor = Color(0xFFF59E0B) // Amber
-    val midColor = Color(0xFFEC4899) // Pink
-    val endColor = Color(0xFF8B5CF6) // Purple
-    
-    // Evaluate color based on progress
-    val currentColor = when {
-        animatedProgress.value < 0.5f -> {
-            val p = animatedProgress.value * 2f
-            Color(
-                red = startColor.red + (midColor.red - startColor.red) * p,
-                green = startColor.green + (midColor.green - startColor.green) * p,
-                blue = startColor.blue + (midColor.blue - startColor.blue) * p,
-                alpha = 1f
-            )
-        }
-        else -> {
-            val p = (animatedProgress.value - 0.5f) * 2f
-            Color(
-                red = midColor.red + (endColor.red - midColor.red) * p,
-                green = midColor.green + (endColor.green - midColor.green) * p,
-                blue = midColor.blue + (endColor.blue - midColor.blue) * p,
-                alpha = 1f
-            )
-        }
-    }
+    // Brand Logo Colors Gradient
+    val startColor = Color(0xFF1B12E7) // Logo Deep Royal Blue
+    val midColor = Color(0xFF2563EB)   // Vibrant Royal Blue
+    val endColor = Color(0xFF38BDF8)   // Bright Sky Blue
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Auto-Delete Timer", fontSize = 14.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Medium)
+        Text("Auto-Delete Timer", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
         
         Spacer(modifier = Modifier.height(8.dp))
         
         Text(
             text = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 48.sp, color = Color.White)) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 48.sp, color = MaterialTheme.colorScheme.onSurface)) {
                     append(currentStep.labelNum)
                 }
                 append(" ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Color.White)) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, color = MaterialTheme.colorScheme.onSurface)) {
                     append(currentStep.labelUnit)
                 }
             }
@@ -159,16 +121,27 @@ fun DurationPickerSlider(
             val maxDragPx = constraints.maxWidth.toFloat() - (thumbInsetPx * 2) - thumbSizePx
             val stepSpacingPx = maxDragPx / totalSteps
 
+            val trackBgColor = MaterialTheme.colorScheme.surfaceVariant
+            val thumbBgColor = MaterialTheme.colorScheme.inverseSurface
+
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val progress = animatedProgress.value
+
                 // Background Track
                 drawRoundRect(
-                    color = Color(0xFF2D2D30),
+                    color = trackBgColor,
                     size = size,
                     cornerRadius = CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
                 )
 
-                // Filled Track
-                val fillWidth = thumbInsetPx + (animatedProgress.value * maxDragPx) + (thumbSizePx / 2f)
+                // Filled Track (Snugly wraps around the 12dp rounded square thumb)
+                val fillWidth = (thumbInsetPx + (progress * maxDragPx) + thumbSizePx + 2.dp.toPx()).coerceAtMost(size.width)
+                val capRadius = if (fillWidth >= size.width - 4.dp.toPx()) {
+                    CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
+                } else {
+                    CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                }
+
                 drawRoundRect(
                     brush = Brush.horizontalGradient(
                         0f to startColor,
@@ -176,16 +149,15 @@ fun DurationPickerSlider(
                         1f to endColor
                     ),
                     size = Size(width = fillWidth, height = size.height),
-                    cornerRadius = CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
+                    cornerRadius = capRadius
                 )
 
-                // Draw Dots
+                // Draw Step Dots
                 for (i in 0..totalSteps) {
                     val dotX = thumbInsetPx + (thumbSizePx / 2f) + (i * stepSpacingPx)
-                    // If dot is covered by filled track, draw it dark, else don't draw it or draw it light
                     if (dotX < fillWidth - (thumbSizePx / 2f)) {
                         drawCircle(
-                            color = Color(0x66000000),
+                            color = Color(0x55000000),
                             radius = dotRadiusPx,
                             center = Offset(x = dotX, y = size.height / 2f)
                         )
@@ -194,24 +166,30 @@ fun DurationPickerSlider(
             }
 
             // Interactive Thumb
-            val currentThumbX = thumbInsetPx + animatedProgress.value * maxDragPx
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(currentThumbX.roundToInt(), thumbInsetPx.roundToInt()) }
+                    .graphicsLayer {
+                        translationX = thumbInsetPx + animatedProgress.value * maxDragPx
+                        translationY = thumbInsetPx
+                    }
                     .size(thumbSizeDp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF111315))
+                    .background(thumbBgColor)
                     .draggable(
                         orientation = Orientation.Horizontal,
                         state = rememberDraggableState { delta ->
-                            dragProgress = (dragProgress + delta / maxDragPx).coerceIn(0f, 1f)
+                            coroutineScope.launch {
+                                val nextProgress = (animatedProgress.value + delta / maxDragPx).coerceIn(0f, 1f)
+                                animatedProgress.snapTo(nextProgress)
+                            }
                         },
-                        onDragStarted = { isDragging = true },
-                        onDragStopped = { 
-                            isDragging = false
-                            val closestStepIndex = (dragProgress * totalSteps).roundToInt()
-                            dragProgress = closestStepIndex.toFloat() / totalSteps
-                            onDurationSelected(durationSteps[closestStepIndex].ms)
+                        onDragStopped = {
+                            val closestStepIndex = (animatedProgress.value * totalSteps).roundToInt().coerceIn(0, totalSteps)
+                            val targetProgress = closestStepIndex.toFloat() / totalSteps
+                            coroutineScope.launch {
+                                animatedProgress.animateTo(targetProgress, spring(dampingRatio = 0.8f, stiffness = 400f))
+                                onDurationSelected(durationSteps[closestStepIndex].ms)
+                            }
                         }
                     )
             )
