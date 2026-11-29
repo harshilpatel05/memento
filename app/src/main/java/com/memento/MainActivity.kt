@@ -45,11 +45,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.memento.core.model.UserSettings
 import com.memento.service.ScreenshotMonitorService
 import com.memento.ui.dashboard.DashboardScreen
-import com.memento.ui.dashboard.DiagnosticsScreen
 import com.memento.ui.dashboard.TrashScreen
+import com.memento.ui.onboarding.OnboardingScreen
 import com.memento.ui.settings.SettingsScreen
 import com.memento.ui.splash.SplashScreen
 import com.memento.ui.theme.MementoTheme
@@ -81,19 +82,40 @@ class MainActivity : ComponentActivity() {
 
 enum class Screen {
     DASHBOARD,
-    SETTINGS,
     TRASH,
-    DIAGNOSTICS,
+    SETTINGS,
 }
 
 @Composable
 fun MementoNavHost() {
+    val context = LocalContext.current
+    val app = context.applicationContext as MementoApplication
+    val permChecker = app.container.permissionChecker
+
     var showSplash by remember { mutableStateOf(true) }
+    var permStatus by remember { mutableStateOf(permChecker.getStatus()) }
     var currentScreen by remember { mutableStateOf(Screen.DASHBOARD) }
 
     if (showSplash) {
         SplashScreen(
             onSplashFinished = { showSplash = false }
+        )
+        return
+    }
+
+    val allPermissionsGranted = permStatus.canDrawOverlays &&
+        permStatus.hasAllFilesAccess &&
+        permStatus.hasMediaImagesAccess &&
+        (permStatus.hasPostNotifications || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU)
+
+    if (!allPermissionsGranted) {
+        OnboardingScreen(
+            onContinue = {
+                permStatus = permChecker.getStatus()
+                if (permStatus.hasMediaImagesAccess) {
+                    ScreenshotMonitorService.start(context)
+                }
+            }
         )
         return
     }
@@ -104,14 +126,11 @@ fun MementoNavHost() {
                 Screen.DASHBOARD -> {
                     DashboardScreen()
                 }
-                Screen.SETTINGS -> {
-                    SettingsScreen()
-                }
                 Screen.TRASH -> {
                     TrashScreen()
                 }
-                Screen.DIAGNOSTICS -> {
-                    DiagnosticsScreen()
+                Screen.SETTINGS -> {
+                    SettingsScreen()
                 }
             }
         }
@@ -120,7 +139,6 @@ fun MementoNavHost() {
         val tabs = listOf(
             Screen.DASHBOARD to R.drawable.ic_nav_home,
             Screen.TRASH to R.drawable.ic_nav_trash,
-            Screen.DIAGNOSTICS to R.drawable.ic_nav_debug,
             Screen.SETTINGS to R.drawable.ic_nav_settings
         )
         val selectedIndex = tabs.indexOfFirst { it.first == currentScreen }.coerceAtLeast(0)

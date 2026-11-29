@@ -19,9 +19,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.util.Size
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -86,6 +106,7 @@ fun DashboardScreen(
     val stats by app.container.statsRepository.observeStats().collectAsState(initial = StorageStats())
     val permChecker = app.container.permissionChecker
     var permStatus by remember { mutableStateOf(permChecker.getStatus()) }
+    var selectedGalleryIndex by remember { mutableStateOf<Int?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -133,87 +154,6 @@ fun DashboardScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Permission Onboarding Banner if permissions missing
-            if (!permStatus.canDrawOverlays || !permStatus.hasAllFilesAccess || !permStatus.hasMediaImagesAccess || !permStatus.hasPostNotifications) {
-                item {
-                    PermissionWarningCard(
-                        status = permStatus,
-                        onPermissionChanged = {
-                            permStatus = permChecker.getStatus()
-                            if (permStatus.hasMediaImagesAccess) {
-                                ScreenshotMonitorService.start(context)
-                            }
-                        },
-                    )
-                }
-            }
-
-            // Test Slider Preview Card
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Test Overlay Slider",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Preview the floating concept pill slider right now",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val settings = app.container.settingsRepository.getCurrent()
-                                    val durationLabel = DurationFormatter.formatShort(settings.autoDeleteDurationMs)
-                                    app.container.overlayController.showOrUpdate(
-                                        screenshotCount = 1,
-                                        durationLabel = durationLabel,
-                                        autoHideDelayMs = settings.autoHideDelayMs,
-                                        hapticsEnabled = settings.hapticsEnabled,
-                                        pillPosition = settings.pillPosition,
-                                        pillAlignment = settings.pillAlignment,
-                                        bottomMarginDp = settings.bottomMarginDp,
-                                        pillWidthDp = settings.pillWidthDp,
-                                        callbacks = OverlayCallbacks(
-                                            onMarkTemporary = {
-                                                app.container.overlayController.hide()
-                                            },
-                                            onExclude = {
-                                                app.container.overlayController.hide()
-                                            },
-                                            onDismissKeep = {
-                                                app.container.overlayController.hide()
-                                            },
-                                        ),
-                                    )
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                            Text("Test")
-                        }
-                    }
-                }
-            }
-
             // Stats Header
             item {
                 StatsHeaderCard(stats = stats)
@@ -227,7 +167,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Active Temporary Queue (${queue.size})",
+                        text = "Marked for Deletion (${queue.size})",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onBackground,
@@ -254,21 +194,38 @@ fun DashboardScreen(
                 }
             }
 
-            // Queue items
-            items(queue, key = { it.id }) { item ->
-                TemporaryScreenshotCard(
-                    item = item,
-                    currentEpoch = currentClockEpoch,
-                    onKeepForever = {
-                        scope.launch { app.container.screenshotQueueRepository.keepForever(item.id) }
-                    },
-                    onResetTimer = {
-                        scope.launch { app.container.screenshotQueueRepository.resetOrExtendTimer(item.id) }
-                    },
-                    onDeleteNow = {
-                        scope.launch { app.container.screenshotQueueRepository.deleteNow(item.id) }
-                    },
-                )
+            // Queue 3-Column Thumbnail Grid
+            if (queue.isNotEmpty()) {
+                val rows = queue.chunked(3)
+                rows.forEachIndexed { rowIndex, rowItems ->
+                    item(key = "grid_row_$rowIndex") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (colIndex in 0 until 3) {
+                                val itemIndex = rowIndex * 3 + colIndex
+                                val screenshot = rowItems.getOrNull(colIndex)
+
+                                if (screenshot != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                    ) {
+                                        ScreenshotThumbnailCard(
+                                            item = screenshot,
+                                            currentEpoch = currentClockEpoch,
+                                            onClick = { selectedGalleryIndex = itemIndex }
+                                        )
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -276,107 +233,17 @@ fun DashboardScreen(
             }
         }
     }
-}
 
-@Composable
-fun PermissionWarningCard(
-    status: PermissionStatus,
-    onPermissionChanged: () -> Unit,
-) {
-    val context = LocalContext.current
-
-    val mediaPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        onPermissionChanged()
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        onPermissionChanged()
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Permissions Required",
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = "Memento needs Display over other apps, Photos access, and All Files Access to detect screenshots and silently clean them up on schedule.",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (!status.canDrawOverlays) {
-                    Button(
-                        onClick = {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}"),
-                            )
-                            context.startActivity(intent)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Text("Overlay", fontSize = 12.sp)
-                    }
-                }
-
-                if (!status.hasMediaImagesAccess) {
-                    Button(
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                mediaPermissionLauncher.launch(Manifest.permission.READ_MEDIA_IMAGES)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Text("Photos", fontSize = 12.sp)
-                    }
-                }
-
-                if (!status.hasAllFilesAccess) {
-                    Button(
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                val intent = Intent(
-                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                )
-                                context.startActivity(intent)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Text("All Files", fontSize = 12.sp)
-                    }
-                }
-
-                if (!status.hasPostNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Button(
-                        onClick = {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    ) {
-                        Text("Notify", fontSize = 12.sp)
-                    }
-                }
-            }
-        }
+    if (selectedGalleryIndex != null && queue.isNotEmpty()) {
+        FullscreenGalleryViewer(
+            queue = queue,
+            initialIndex = selectedGalleryIndex ?: 0,
+            currentEpoch = currentClockEpoch,
+            onDismiss = { selectedGalleryIndex = null },
+            onKeepForever = { id -> scope.launch { app.container.screenshotQueueRepository.keepForever(id) } },
+            onResetTimer = { id -> scope.launch { app.container.screenshotQueueRepository.resetOrExtendTimer(id) } },
+            onDeleteNow = { id -> scope.launch { app.container.screenshotQueueRepository.deleteNow(id) } },
+        )
     }
 }
 
@@ -433,82 +300,233 @@ fun StatsHeaderCard(stats: StorageStats) {
 }
 
 @Composable
-fun TemporaryScreenshotCard(
+fun ScreenshotThumbnailCard(
     item: TemporaryScreenshot,
     currentEpoch: Long,
-    onKeepForever: () -> Unit,
-    onResetTimer: () -> Unit,
-    onDeleteNow: () -> Unit,
+    onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
     val remainingMs = (item.expiresAtEpochMs - currentEpoch).coerceAtLeast(0L)
     val remainingStr = DurationFormatter.formatRemaining(remainingMs)
 
+    val thumbnailBitmap = produceState<ImageBitmap?>(initialValue = null, key1 = item.contentUri) {
+        value = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val bitmap = context.contentResolver.loadThumbnail(Uri.parse(item.contentUri), Size(300, 300), null)
+                bitmap.asImageBitmap()
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (thumbnailBitmap.value != null) {
+                Image(
+                    bitmap = thumbnailBitmap.value!!,
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Image,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Expiration Badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.75f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = remainingStr,
+                    color = if (remainingMs < 5 * 60_000L) Color(0xFFEF4444) else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FullscreenGalleryViewer(
+    queue: List<TemporaryScreenshot>,
+    initialIndex: Int,
+    currentEpoch: Long,
+    onDismiss: () -> Unit,
+    onKeepForever: (Long) -> Unit,
+    onResetTimer: (Long) -> Unit,
+    onDeleteNow: (Long) -> Unit,
+) {
+    val context = LocalContext.current
+    val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0))) { queue.size }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
         ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val screenshot = queue.getOrNull(page) ?: return@HorizontalPager
+                val fullBitmap = produceState<ImageBitmap?>(initialValue = null, key1 = screenshot.contentUri) {
+                    value = try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            val source = ImageDecoder.createSource(context.contentResolver, Uri.parse(screenshot.contentUri))
+                            ImageDecoder.decodeBitmap(source).asImageBitmap()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            val bitmap = android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, Uri.parse(screenshot.contentUri))
+                            bitmap.asImageBitmap()
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (fullBitmap.value != null) {
+                        Image(
+                            bitmap = fullBitmap.value!!,
+                            contentDescription = screenshot.displayName,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else {
+                        Text("Loading Image...", color = Color.White, fontSize = 14.sp)
+                    }
+                }
+            }
+
+            // Top Header Bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.displayName,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = "Expires in $remainingStr",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        color = if (remainingMs < 5 * 60_000L) Color(0xFFEF4444) else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = Color.White)
                 }
 
                 Text(
-                    text = DurationFormatter.formatMbFreed(item.sizeBytes),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "${pagerState.currentPage + 1} / ${queue.size}",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onKeepForever) {
-                    Icon(
-                        imageVector = Icons.Outlined.StarOutline,
-                        contentDescription = "Keep Forever",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            // Bottom Action Controls
+            val activeItem = queue.getOrNull(pagerState.currentPage)
+            if (activeItem != null) {
+                val itemRemainingMs = (activeItem.expiresAtEpochMs - currentEpoch).coerceAtLeast(0L)
 
-                IconButton(onClick = onResetTimer) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Reset Timer",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF1E2430).copy(alpha = 0.92f))
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(activeItem.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                            Text(
+                                "Expires in ${DurationFormatter.formatRemaining(itemRemainingMs)}",
+                                color = if (itemRemainingMs < 5 * 60_000L) Color(0xFFEF4444) else Color(0xFF38BDF8),
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
 
-                IconButton(onClick = onDeleteNow) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete Now",
-                        tint = Color(0xFFEF4444),
-                    )
+                        Text(DurationFormatter.formatMbFreed(activeItem.sizeBytes), color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        Button(
+                            onClick = {
+                                onKeepForever(activeItem.id)
+                                if (queue.size <= 1) onDismiss()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        ) {
+                            Icon(Icons.Outlined.StarOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Keep", fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = { onResetTimer(activeItem.id) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF374151)),
+                        ) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Reset", fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = {
+                                onDeleteNow(activeItem.id)
+                                if (queue.size <= 1) onDismiss()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                        ) {
+                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Delete", fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }
