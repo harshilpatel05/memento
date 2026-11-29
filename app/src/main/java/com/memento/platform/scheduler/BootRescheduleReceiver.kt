@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
 
 class BootRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent?.action
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_USER_PRESENT) return
 
         val app = context.applicationContext as? MementoApplication ?: return
         val pendingResult = goAsync()
@@ -24,6 +25,8 @@ class BootRescheduleReceiver : BroadcastReceiver() {
                 // If permissions allow, start the screenshot monitor service
                 if (app.container.permissionChecker.hasMediaImagesAccess()) {
                     ScreenshotMonitorService.start(context)
+                    // Check MediaStore immediately on unlock to catch any screenshots taken while locked
+                    app.container.screenshotDetectionCoordinator.onCheckMediaStore()
                 }
             } finally {
                 pendingResult.finish()

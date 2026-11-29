@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
@@ -52,6 +54,7 @@ class ScreenshotMonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var imagesObserver: MediaStoreScreenshotObserver? = null
     private var filesObserver: MediaStoreScreenshotObserver? = null
+    private var unlockReceiver: BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -100,6 +103,26 @@ class ScreenshotMonitorService : Service() {
             AppDiagnostics.log("Service", "Registered observer on content://media/external/file")
         } catch (e: Exception) {
             AppDiagnostics.log("Service", "Error registering file observer: ${e.message}")
+        }
+
+        val unlockFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                AppDiagnostics.log("Service", "Received ${intent?.action}, triggering MediaStore check")
+                serviceScope.launch {
+                    coordinator.onCheckMediaStore()
+                }
+            }
+        }
+        unlockReceiver = receiver
+        try {
+            registerReceiver(receiver, unlockFilter)
+            AppDiagnostics.log("Service", "Registered dynamic unlock/screen-on receiver")
+        } catch (e: Exception) {
+            AppDiagnostics.log("Service", "Error registering unlock receiver: ${e.message}")
         }
     }
 
@@ -155,6 +178,12 @@ class ScreenshotMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        unlockReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Exception) {
+            }
+        }
         imagesObserver?.let {
             try {
                 contentResolver.unregisterContentObserver(it)

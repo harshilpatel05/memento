@@ -134,13 +134,9 @@ fun DurationPickerSlider(
                     cornerRadius = CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
                 )
 
-                // Filled Track (Snugly wraps around the 12dp rounded square thumb)
+                // Filled Track (Always square-rounded cap matching the 12dp rounded square thumb)
                 val fillWidth = (thumbInsetPx + (progress * maxDragPx) + thumbSizePx + 2.dp.toPx()).coerceAtMost(size.width)
-                val capRadius = if (fillWidth >= size.width - 4.dp.toPx()) {
-                    CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
-                } else {
-                    CornerRadius(14.dp.toPx(), 14.dp.toPx())
-                }
+                val capRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
 
                 drawRoundRect(
                     brush = Brush.horizontalGradient(
@@ -187,7 +183,7 @@ fun DurationPickerSlider(
                             val closestStepIndex = (animatedProgress.value * totalSteps).roundToInt().coerceIn(0, totalSteps)
                             val targetProgress = closestStepIndex.toFloat() / totalSteps
                             coroutineScope.launch {
-                                animatedProgress.animateTo(targetProgress, spring(dampingRatio = 0.8f, stiffness = 400f))
+                                animatedProgress.animateTo(targetProgress, spring(dampingRatio = 0.65f, stiffness = 250f))
                                 onDurationSelected(durationSteps[closestStepIndex].ms)
                             }
                         }

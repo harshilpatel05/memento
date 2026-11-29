@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.memento.core.model.PillPosition
 import kotlinx.coroutines.delay
     import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -69,6 +71,7 @@ fun FloatingPillSlider(
     autoHideDelayMs: Long?,
     hapticsEnabled: Boolean,
     hapticPerformer: HapticPerformer,
+    pillPosition: PillPosition = PillPosition.BOTTOM,
     pillWidthDp: Int = 332,
     callbacks: OverlayCallbacks,
     modifier: Modifier = Modifier,
@@ -94,9 +97,15 @@ fun FloatingPillSlider(
     var isDragging by remember { mutableStateOf(false) }
     var isExiting by remember { mutableStateOf(false) }
 
-    // Entry Animations
+    // Entry & Exit Animations
     val entryOffsetY = remember { Animatable(300f) }
     val entryAlpha = remember { Animatable(0f) }
+
+    val exitTargetY = when (pillPosition) {
+        PillPosition.BOTTOM -> 300f
+        PillPosition.TOP -> -300f
+        PillPosition.CENTER_EDGE -> if (dragOffsetY.value < 0f) -300f else 300f
+    }
 
     val animateExitAndInvoke: (() -> Unit) -> Unit = { action ->
         if (!isExiting) {
@@ -104,7 +113,7 @@ fun FloatingPillSlider(
             coroutineScope.launch {
                 launch {
                     entryOffsetY.animateTo(
-                        targetValue = 300f,
+                        targetValue = exitTargetY,
                         animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f)
                     )
                 }
@@ -135,13 +144,13 @@ fun FloatingPillSlider(
         }
     }
 
-    // Auto-hide timer if configured
-    LaunchedEffect(screenshotCount, isDragging, autoHideDelayMs) {
+    // Auto-hide timer disabled per configuration (pill stays until dismissed via gesture)
+    /* LaunchedEffect(screenshotCount, isDragging, autoHideDelayMs) {
         if (!isDragging && autoHideDelayMs != null && autoHideDelayMs > 0L) {
             delay(autoHideDelayMs)
             animateExitAndInvoke { callbacks.onDismissKeep() }
         }
-    }
+    } */
 
     // Particle System for continuous random streaks
     val particles = remember { Array(120) { StreakParticle() } }
@@ -176,14 +185,26 @@ fun FloatingPillSlider(
         }
     }
 
+    val minY = when (pillPosition) {
+        PillPosition.BOTTOM -> 0f
+        PillPosition.TOP -> -maxDragY
+        PillPosition.CENTER_EDGE -> -maxDragY
+    }
+    val maxY = when (pillPosition) {
+        PillPosition.BOTTOM -> maxDragY
+        PillPosition.TOP -> 0f
+        PillPosition.CENTER_EDGE -> maxDragY
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .testTag("floating_pill_root")
+            .zIndex(9999f)
             .width(pillWidthDp.dp)
             .height(pillHeightDp)
             .graphicsLayer {
                 translationY = dragOffsetY.value + entryOffsetY.value
-                alpha = (1f - (dragOffsetY.value / maxDragY)).coerceIn(0.2f, 1f) * entryAlpha.value
+                alpha = (1f - (kotlin.math.abs(dragOffsetY.value) / maxDragY)).coerceIn(0.2f, 1f) * entryAlpha.value
             }
             .clip(CircleShape)
             .background(Color(0xFF000000))
@@ -208,17 +229,23 @@ fun FloatingPillSlider(
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta ->
-                    if (delta > 0 || dragOffsetY.value > 0) {
+                    val nextY = (dragOffsetY.value + delta).coerceIn(minY, maxY)
+                    if (nextY != dragOffsetY.value) {
                         isDragging = true
                         coroutineScope.launch { 
-                            dragOffsetY.snapTo((dragOffsetY.value + delta).coerceIn(0f, maxDragY)) 
+                            dragOffsetY.snapTo(nextY) 
                         }
                     }
                 },
                 onDragStopped = { velocity ->
                     isDragging = false
-                    val isFlingDismiss = velocity > 1000f
-                    if (dragOffsetY.value >= dismissThresholdY || (isFlingDismiss && dragOffsetY.value > 0)) {
+                    val isDismissed = when (pillPosition) {
+                        PillPosition.BOTTOM -> dragOffsetY.value >= dismissThresholdY || (velocity > 1000f && dragOffsetY.value > 0f)
+                        PillPosition.TOP -> dragOffsetY.value <= -dismissThresholdY || (velocity < -1000f && dragOffsetY.value < 0f)
+                        PillPosition.CENTER_EDGE -> kotlin.math.abs(dragOffsetY.value) >= dismissThresholdY || kotlin.math.abs(velocity) > 1000f
+                    }
+
+                    if (isDismissed) {
                         if (hapticsEnabled) hapticPerformer.performDismissTick()
                         animateExitAndInvoke { callbacks.onExclude() }
                     } else {
@@ -228,7 +255,7 @@ fun FloatingPillSlider(
                                 animationSpec = spring(
                                     dampingRatio = 0.8f, 
                                     stiffness = 300f, 
-                                    visibilityThreshold = 0.1f // or whatever default the API expects
+                                    visibilityThreshold = 0.1f
                                 ),
                                 initialVelocity = velocity
                             )
@@ -276,9 +303,9 @@ fun FloatingPillSlider(
                         val finalAlpha = distanceAlpha * streakIntensity
                         
                         if (finalAlpha > 0.01f) {
-                            val colorSky = Color(0xFF0EA5E9)
-                            val colorLight = Color(0xFF38BDF8)
-                            val colorWhite = Color(0xFFFFFFFF)
+                            val colorSky = Color(0xFF1B12E7)   // Logo Deep Royal Blue
+                            val colorLight = Color(0xFF2563EB) // Vibrant Royal Blue
+                            val colorWhite = Color(0xFFE0E7FF) // Soft White Blue
                             
                             val center = Offset(headX, y)
                             val radius = p.thicknessPx * 0.8f

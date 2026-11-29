@@ -97,7 +97,7 @@ class FloatingPillOverlayController(
         val gravity = baseGravity or alignGravity
 
         if (activeView != null) {
-            updateContent(screenshotCount, durationLabel, autoHideDelayMs, hapticsEnabled, pillWidthDp, callbacks)
+            updateContent(screenshotCount, durationLabel, autoHideDelayMs, hapticsEnabled, pillPosition, pillWidthDp, callbacks)
             
             // Also dynamically update layout params for live calibration
             val layoutParams = activeView?.layoutParams as? WindowManager.LayoutParams
@@ -126,7 +126,8 @@ class FloatingPillOverlayController(
                 WindowManager.LayoutParams.TYPE_PHONE
             },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             this.gravity = gravity
@@ -149,6 +150,7 @@ class FloatingPillOverlayController(
                     autoHideDelayMs = autoHideDelayMs,
                     hapticsEnabled = hapticsEnabled,
                     hapticPerformer = hapticPerformer,
+                    pillPosition = pillPosition,
                     pillWidthDp = pillWidthDp,
                     callbacks = OverlayCallbacks(
                         onMarkTemporary = {
@@ -165,20 +167,6 @@ class FloatingPillOverlayController(
                         },
                     ),
                 )
-            }
-
-            setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    // Only auto-dismiss on outside touch during normal operations (autoHideDelayMs != null)
-                    // In live preview mode (autoHideDelayMs == null), outside touches on settings sliders should not hide the preview!
-                    if (autoHideDelayMs != null) {
-                        callbacks.onDismissKeep()
-                        hide()
-                    }
-                    true
-                } else {
-                    false
-                }
             }
         }
 
@@ -199,6 +187,7 @@ class FloatingPillOverlayController(
         durationLabel: String,
         autoHideDelayMs: Long?,
         hapticsEnabled: Boolean,
+        pillPosition: PillPosition,
         pillWidthDp: Int,
         callbacks: OverlayCallbacks,
     ) {
@@ -210,6 +199,7 @@ class FloatingPillOverlayController(
                 autoHideDelayMs = autoHideDelayMs,
                 hapticsEnabled = hapticsEnabled,
                 hapticPerformer = hapticPerformer,
+                pillPosition = pillPosition,
                 pillWidthDp = pillWidthDp,
                 callbacks = OverlayCallbacks(
                     onMarkTemporary = {
