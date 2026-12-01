@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -286,15 +290,21 @@ fun SettingsScreen(
                 }
             }
 
-            // Developer Prototype Options (Phase 3 Test Mode)
+            // Overlay & Compatibility Mode
             item {
-                SettingsSection(title = "Developer Test Mode (Samsung Fix)") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsSection(title = "Overlay & Compatibility") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val modes = listOf(
-                            OverlayTestMode.STANDARD_APPLICATION_OVERLAY to "Standard Overlay (TYPE_APPLICATION_OVERLAY)",
-                            OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY to "Experimental Accessibility Overlay (TYPE_ACCESSIBILITY_OVERLAY)",
+                            OverlayTestMode.STANDARD_APPLICATION_OVERLAY to Pair(
+                                "Standard Overlay",
+                                "Default lightweight overlay mode for stock Android, Pixel, Xiaomi & OnePlus devices."
+                            ),
+                            OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY to Pair(
+                                "Samsung Compatibility Mode",
+                                "Bypasses Samsung One UI screenshot toolbar touch restrictions for instant response."
+                            ),
                         )
-                        modes.forEach { (mode, label) ->
+                        modes.forEach { (mode, details) ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -303,8 +313,9 @@ fun SettingsScreen(
                                             showAccessibilityDisclosure = true
                                         }
                                         scope.launch { settingsRepo.setOverlayTestMode(mode) }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.Top,
                             ) {
                                 RadioButton(
                                     selected = settings.overlayTestMode == mode,
@@ -315,36 +326,45 @@ fun SettingsScreen(
                                         scope.launch { settingsRepo.setOverlayTestMode(mode) }
                                     },
                                 )
-                                Text(label, fontSize = 13.sp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(details.first, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(details.second, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
 
                         if (settings.overlayTestMode == OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY) {
                             val isConnected = MementoAccessibilityService.isConnected
-                            Row(
+                            Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        showAccessibilityDisclosure = true
-                                    }
-                                    .padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .clickable { showAccessibilityDisclosure = true },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                shape = RoundedCornerShape(12.dp),
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Accessibility Service Status", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        if (isConnected) "Connected & Active" else "Disconnected (Tap to open Android Accessibility Settings)",
-                                        fontSize = 12.sp,
-                                        color = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Accessibility Service Status", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (isConnected) "Active & Connected" else "Inactive (Tap to setup permission)",
+                                            fontSize = 12.sp,
+                                            color = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444)
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                        contentDescription = "Accessibility Setup",
+                                        modifier = Modifier.height(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Accessibility Settings",
-                                    modifier = Modifier.height(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
 
@@ -361,13 +381,13 @@ fun SettingsScreen(
                                         context.startActivity(intent)
                                     }
                                 }
-                                .padding(top = 8.dp),
+                                .padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Samsung Smart Capture Settings", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text("Disable 'Show toolbar after capturing' to allow standard overlay taps immediately", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Samsung Toolbar Settings", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text("Optionally disable Samsung's native toolbar for instant slider response without permissions", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowForwardIos,
@@ -410,7 +430,7 @@ fun SettingsScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(140.dp))
             }
         }
     }
