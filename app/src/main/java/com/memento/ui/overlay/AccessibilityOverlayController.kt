@@ -229,16 +229,22 @@ class AccessibilityOverlayController(
             return
         }
 
-        val service = MementoAccessibilityService.instance
-        val windowManager = service?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         val view = activeView
-
-        if (view != null && windowManager != null) {
-            try {
-                windowManager.removeView(view)
-                AppDiagnostics.log("AccessibilityOverlay", "TYPE_ACCESSIBILITY_OVERLAY view removed")
-            } catch (e: Exception) {
-                AppDiagnostics.log("AccessibilityOverlay", "Error removing view: ${e.message}")
+        if (view != null) {
+            val service = MementoAccessibilityService.instance
+            val windowManager = service?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            if (windowManager != null) {
+                try {
+                    windowManager.removeView(view)
+                    AppDiagnostics.log("AccessibilityOverlay", "TYPE_ACCESSIBILITY_OVERLAY view removed")
+                } catch (e: Exception) {
+                    AppDiagnostics.log("AccessibilityOverlay", "Error removing view: ${e.message}")
+                }
+            } else {
+                try {
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    AppDiagnostics.log("AccessibilityOverlay", "TYPE_ACCESSIBILITY_OVERLAY parent view removed on disconnect")
+                } catch (_: Exception) {}
             }
             activeView = null
         }

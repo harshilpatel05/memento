@@ -2,6 +2,7 @@ package com.memento.data.settings
 
 import com.memento.core.model.AppThemeMode
 import com.memento.core.model.DeletionMode
+import com.memento.core.model.OverlayTestMode
 import com.memento.core.model.PillAlignment
 import com.memento.core.model.PillPosition
 import com.memento.core.model.UserSettings
@@ -19,4 +20,5 @@ interface SettingsRepository {
     suspend fun setPillAlignment(alignment: PillAlignment)
     suspend fun setBottomMargin(marginDp: Int)
     suspend fun setPillWidth(widthDp: Int)
+    suspend fun setOverlayTestMode(mode: OverlayTestMode)
 }

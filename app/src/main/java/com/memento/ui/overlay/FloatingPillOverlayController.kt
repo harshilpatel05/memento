@@ -25,6 +25,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.memento.core.model.PillAlignment
 import com.memento.core.model.PillPosition
+import com.memento.domain.diagnostics.AppDiagnostics
 
 class OverlayLifecycleOwner : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -84,6 +85,8 @@ class FloatingPillOverlayController(
             return
         }
 
+        AppDiagnostics.log("OverlayDiag", "showOrUpdate called at ${System.currentTimeMillis()} ms | activeViewExists=${activeView != null}")
+
         val baseGravity = when (pillPosition) {
             PillPosition.BOTTOM -> Gravity.BOTTOM
             PillPosition.TOP -> Gravity.TOP
@@ -137,11 +140,49 @@ class FloatingPillOverlayController(
         val owner = OverlayLifecycleOwner()
         lifecycleOwner = owner
 
+        AppDiagnostics.log(
+            "OverlayDiag",
+            "Instantiating WindowParams | Type=${layoutParams.type}, Flags=0x${Integer.toHexString(layoutParams.flags)}, Gravity=${layoutParams.gravity}, Y=${layoutParams.y}"
+        )
+
         @SuppressLint("ClickableViewAccessibility")
         val composeView = ComposeView(context).apply {
             setViewTreeLifecycleOwner(owner)
             setViewTreeViewModelStoreOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
+
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    val loc = IntArray(2)
+                    v.getLocationOnScreen(loc)
+                    AppDiagnostics.log(
+                        "OverlayDiag",
+                        "View ATTACHED to window at ${System.currentTimeMillis()} ms | Loc=(${loc[0]}, ${loc[1]}), Size=(${v.width}x${v.height}), Visible=${v.visibility}, Shown=${v.isShown}, Enabled=${v.isEnabled}"
+                    )
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    AppDiagnostics.log("OverlayDiag", "View DETACHED from window at ${System.currentTimeMillis()} ms")
+                }
+            })
+
+            setOnTouchListener { v, event ->
+                val actionStr = when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> "ACTION_DOWN"
+                    MotionEvent.ACTION_MOVE -> "ACTION_MOVE"
+                    MotionEvent.ACTION_UP -> "ACTION_UP"
+                    MotionEvent.ACTION_CANCEL -> "ACTION_CANCEL"
+                    MotionEvent.ACTION_OUTSIDE -> "ACTION_OUTSIDE"
+                    else -> "ACTION_${event.actionMasked}"
+                }
+                val loc = IntArray(2)
+                v.getLocationOnScreen(loc)
+                AppDiagnostics.log(
+                    "TouchDiag",
+                    "Raw View.onTouch [$actionStr] at ${System.currentTimeMillis()} ms | local=(${event.x.toInt()}, ${event.y.toInt()}), raw=(${event.rawX.toInt()}, ${event.rawY.toInt()}), viewLoc=(${loc[0]}, ${loc[1]}), viewSize=(${v.width}x${v.height}), isShown=${v.isShown}"
+                )
+                false
+            }
 
             setContent {
                 FloatingPillSlider(

@@ -4,4 +4,5 @@
     <string name="notification_channel_service">Screenshot Detection Service</string>
     <string name="pre_delete_title_single">Screenshot Expiring Soon</string>
     <string name="pre_delete_title_multiple">%d Screenshots Expiring Soon</string>
+    <string name="accessibility_service_description">Experimental overlay service for Samsung device compatibility test mode.</string>
 </resources>

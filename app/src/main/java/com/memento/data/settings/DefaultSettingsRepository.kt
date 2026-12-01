@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.memento.core.model.AppThemeMode
 import com.memento.core.model.DeletionMode
+import com.memento.core.model.OverlayTestMode
 import com.memento.core.model.PillAlignment
 import com.memento.core.model.PillPosition
 import com.memento.core.model.UserSettings
@@ -34,6 +35,7 @@ class DefaultSettingsRepository(
         val PILL_ALIGNMENT = stringPreferencesKey("pill_alignment")
         val BOTTOM_MARGIN = intPreferencesKey("bottom_margin")
         val PILL_WIDTH = intPreferencesKey("pill_width")
+        val OVERLAY_TEST_MODE = stringPreferencesKey("overlay_test_mode")
     }
 
     override val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -66,6 +68,12 @@ class DefaultSettingsRepository(
         }
         val bottomMargin = prefs[Keys.BOTTOM_MARGIN] ?: 64
         val pillWidth = prefs[Keys.PILL_WIDTH] ?: 332
+        val testModeStr = prefs[Keys.OVERLAY_TEST_MODE] ?: OverlayTestMode.STANDARD_APPLICATION_OVERLAY.name
+        val testMode = try {
+            OverlayTestMode.valueOf(testModeStr)
+        } catch (_: Exception) {
+            OverlayTestMode.STANDARD_APPLICATION_OVERLAY
+        }
 
         UserSettings(
             autoDeleteDurationMs = duration,
@@ -77,6 +85,7 @@ class DefaultSettingsRepository(
             pillAlignment = alignment,
             bottomMarginDp = bottomMargin,
             pillWidthDp = pillWidth,
+            overlayTestMode = testMode,
         )
     }
 
@@ -122,5 +131,9 @@ class DefaultSettingsRepository(
     
     override suspend fun setPillWidth(widthDp: Int) {
         context.dataStore.edit { it[Keys.PILL_WIDTH] = widthDp }
+    }
+
+    override suspend fun setOverlayTestMode(mode: OverlayTestMode) {
+        context.dataStore.edit { it[Keys.OVERLAY_TEST_MODE] = mode.name }
     }
 }

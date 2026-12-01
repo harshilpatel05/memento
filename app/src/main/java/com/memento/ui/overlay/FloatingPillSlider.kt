@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -58,7 +60,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
 import com.memento.core.model.PillPosition
+import com.memento.domain.diagnostics.AppDiagnostics
 import kotlinx.coroutines.delay
     import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -375,61 +379,56 @@ fun FloatingPillSlider(
                 .size(thumbSizeDp)
                 .clip(CircleShape)
                 .background(Color(0xFFDCDCDC))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    if (hapticsEnabled) hapticPerformer.performCompletionThud()
-                    animateExitAndInvoke { callbacks.onMarkTemporary() }
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        if (hapticsEnabled) hapticPerformer.performCompletionThud()
+                        animateExitAndInvoke { callbacks.onMarkTemporary() }
+                    }
                 }
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    onDragStarted = {
-                        isDragging = true
-                        coroutineScope.launch { thumbScale.animateTo(1.08f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
-                    },
-                    state = rememberDraggableState { delta ->
-                        isDragging = true
-                        coroutineScope.launch {
-                            val newProgress = (dragProgress.value + delta / maxDragX).coerceIn(0f, 1f)
-                            dragProgress.snapTo(newProgress)
-
-                            val bucket = (newProgress * 4).toInt()
-                            if (bucket != lastHapticBucket) {
-                                if (hapticsEnabled) hapticPerformer.performDragTick()
-                                lastHapticBucket = bucket
-                            }
-                        }
-                    },
-                    onDragStopped = { velocity ->
-                        isDragging = false
-                        coroutineScope.launch { thumbScale.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 400f)) }
-                        
-                        val isFling = velocity > 1000f
-                        if (dragProgress.value >= 0.80f || (isFling && dragProgress.value > 0.2f)) {
-                            coroutineScope.launch {
-                                // Complete thumb animation using initial velocity
-                                launch {
-                                    dragProgress.animateTo(
-                                        targetValue = 1f,
-                                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 200f),
-                                        initialVelocity = velocity / maxDragX
-                                    )
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            isDragging = true
+                            coroutineScope.launch { thumbScale.animateTo(1.08f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            coroutineScope.launch { thumbScale.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 400f)) }
+                            if (dragProgress.value >= 0.75f) {
+                                coroutineScope.launch {
+                                    dragProgress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 200f))
+                                    if (hapticsEnabled) hapticPerformer.performCompletionThud()
+                                    animateExitAndInvoke { callbacks.onMarkTemporary() }
                                 }
-                                if (hapticsEnabled) hapticPerformer.performCompletionThud()
-                                animateExitAndInvoke { callbacks.onMarkTemporary() }
+                            } else {
+                                coroutineScope.launch {
+                                    dragProgress.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 300f))
+                                }
                             }
-                        } else {
+                        },
+                        onDragCancel = {
+                            isDragging = false
                             coroutineScope.launch {
-                                dragProgress.animateTo(
-                                    targetValue = 0f, 
-                                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
-                                    initialVelocity = velocity / maxDragX
-                                )
+                                thumbScale.animateTo(1f)
+                                dragProgress.animateTo(0f)
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            isDragging = true
+                            coroutineScope.launch {
+                                val newProgress = (dragProgress.value + dragAmount / maxDragX).coerceIn(0f, 1f)
+                                dragProgress.snapTo(newProgress)
+
+                                val bucket = (newProgress * 4).toInt()
+                                if (bucket != lastHapticBucket) {
+                                    if (hapticsEnabled) hapticPerformer.performDragTick()
+                                    lastHapticBucket = bucket
+                                }
                             }
                         }
-                    },
-                ),
+                    )
+                },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.size(24.dp)) {

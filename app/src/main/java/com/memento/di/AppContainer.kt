@@ -35,6 +35,7 @@ import com.memento.platform.storage.MediaStoreScreenshotDataSource
 import com.memento.platform.storage.SilentFileDeleter
 import com.memento.service.ScreenshotDetectionCoordinator
 import com.memento.ui.overlay.AndroidHapticPerformer
+import com.memento.ui.overlay.CompositeOverlayController
 import com.memento.ui.overlay.FloatingPillOverlayController
 import com.memento.ui.overlay.HapticPerformer
 import com.memento.ui.overlay.OverlayController
@@ -128,7 +129,7 @@ open class AppContainer(
     }
 
     open val overlayController: OverlayController by lazy {
-        FloatingPillOverlayController(appContext, hapticPerformer)
+        CompositeOverlayController(appContext, hapticPerformer, settingsRepository)
     }
 
     open val screenshotClassifier: ScreenshotClassifier by lazy {

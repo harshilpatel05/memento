@@ -23,6 +23,11 @@ enum class AppThemeMode {
     LIGHT,
 }
 
+enum class OverlayTestMode {
+    STANDARD_APPLICATION_OVERLAY,
+    EXPERIMENTAL_ACCESSIBILITY_OVERLAY,
+}
+
 enum class ExclusionReason {
     SLIDE_DOWN_EXCLUDED,
     KEPT_FOREVER,
@@ -39,6 +44,7 @@ data class UserSettings(
     val pillAlignment: PillAlignment = PillAlignment.CENTER,
     val bottomMarginDp: Int = 64,
     val pillWidthDp: Int = 332,
+    val overlayTestMode: OverlayTestMode = OverlayTestMode.STANDARD_APPLICATION_OVERLAY,
 )
 
 data class StorageStats(

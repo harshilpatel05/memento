@@ -1,5 +1,8 @@
 package com.memento.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +49,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.memento.core.model.AppThemeMode
+import com.memento.core.model.OverlayTestMode
+import com.memento.platform.accessibility.MementoAccessibilityService
+import com.memento.ui.onboarding.AccessibilityDisclosureDialog
 import com.memento.core.model.PillAlignment
 import com.memento.core.model.DeletionMode
 import com.memento.core.model.PillPosition
@@ -64,6 +70,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var showCalibration by remember { mutableStateOf(false) }
     var showDurationPicker by remember { mutableStateOf(false) }
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     if (showCalibration) {
         CalibrationScreen(
@@ -243,6 +250,136 @@ fun SettingsScreen(
                 }
             }
 
+            // Background Reliability (Battery Optimization Exemption)
+            item {
+                SettingsSection(title = "Background Reliability") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                try {
+                                    val intent = Intent(
+                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        Uri.parse("package:${context.packageName}")
+                                    )
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    context.startActivity(intent)
+                                }
+                            }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Unrestricted Battery Usage", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("Exempt Memento from battery optimization to prevent background service kills after long idle periods", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            contentDescription = "Battery Settings",
+                            modifier = Modifier.height(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Developer Prototype Options (Phase 3 Test Mode)
+            item {
+                SettingsSection(title = "Developer Test Mode (Samsung Fix)") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val modes = listOf(
+                            OverlayTestMode.STANDARD_APPLICATION_OVERLAY to "Standard Overlay (TYPE_APPLICATION_OVERLAY)",
+                            OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY to "Experimental Accessibility Overlay (TYPE_ACCESSIBILITY_OVERLAY)",
+                        )
+                        modes.forEach { (mode, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (mode == OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY && !MementoAccessibilityService.isConnected) {
+                                            showAccessibilityDisclosure = true
+                                        }
+                                        scope.launch { settingsRepo.setOverlayTestMode(mode) }
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = settings.overlayTestMode == mode,
+                                    onClick = {
+                                        if (mode == OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY && !MementoAccessibilityService.isConnected) {
+                                            showAccessibilityDisclosure = true
+                                        }
+                                        scope.launch { settingsRepo.setOverlayTestMode(mode) }
+                                    },
+                                )
+                                Text(label, fontSize = 13.sp)
+                            }
+                        }
+
+                        if (settings.overlayTestMode == OverlayTestMode.EXPERIMENTAL_ACCESSIBILITY_OVERLAY) {
+                            val isConnected = MementoAccessibilityService.isConnected
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showAccessibilityDisclosure = true
+                                    }
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Accessibility Service Status", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (isConnected) "Connected & Active" else "Disconnected (Tap to open Android Accessibility Settings)",
+                                        fontSize = 12.sp,
+                                        color = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444)
+                                    )
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                    contentDescription = "Accessibility Settings",
+                                    modifier = Modifier.height(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Samsung Smart Capture Settings Shortcut
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    try {
+                                        val intent = Intent("com.samsung.settings.CAPTURE_SCREEN_SETTINGS")
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        val intent = Intent(Settings.ACTION_SETTINGS)
+                                        context.startActivity(intent)
+                                    }
+                                }
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Samsung Smart Capture Settings", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text("Disable 'Show toolbar after capturing' to allow standard overlay taps immediately", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                contentDescription = "Samsung Settings",
+                                modifier = Modifier.height(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             // Theme Mode
             item {
                 SettingsSection(title = "App Theme") {
@@ -276,6 +413,17 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
+    }
+
+    if (showAccessibilityDisclosure) {
+        AccessibilityDisclosureDialog(
+            onConfirmEnable = {
+                showAccessibilityDisclosure = false
+                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                context.startActivity(intent)
+            },
+            onDismiss = { showAccessibilityDisclosure = false }
+        )
     }
 
     if (showDurationPicker) {
