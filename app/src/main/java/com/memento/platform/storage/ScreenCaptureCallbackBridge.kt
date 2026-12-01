@@ -1,5 +1,6 @@
 package com.memento.platform.storage
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Build
 import com.memento.domain.diagnostics.AppDiagnostics
@@ -10,6 +11,7 @@ class ScreenCaptureCallbackBridge(
     private var isRegistered = false
     private var registeredCallback: Any? = null
 
+    @SuppressLint("RequiresPermission")
     fun register(activity: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             if (isRegistered) return
@@ -28,6 +30,7 @@ class ScreenCaptureCallbackBridge(
         }
     }
 
+    @SuppressLint("RequiresPermission")
     fun unregister(activity: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             if (!isRegistered) return
