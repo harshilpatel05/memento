@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.graphics.Color
 import com.memento.MementoApplication
 import com.memento.core.time.DurationFormatter
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -112,21 +116,29 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showDurationPicker = true }
-                            .padding(vertical = 8.dp),
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { showDurationPicker = true },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text("Duration", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Time before auto-deletion", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Duration", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Time before automatic deletion", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(
-                            text = DurationFormatter.formatShort(settings.autoDeleteDurationMs),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = DurationFormatter.formatShort(settings.autoDeleteDurationMs),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                contentDescription = null,
+                                modifier = Modifier.height(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -134,45 +146,27 @@ fun SettingsScreen(
             // Deletion Mode
             item {
                 SettingsSection(title = "Deletion Mode") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                scope.launch { settingsRepo.setDeletionMode(DeletionMode.TRASH) }
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = settings.deletionMode == DeletionMode.TRASH,
-                            onClick = {
-                                scope.launch { settingsRepo.setDeletionMode(DeletionMode.TRASH) }
-                            },
-                        )
-                        Column {
-                            Text("Trash (Recoverable)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Moves to app trash folder silently. Recoverable for 30 days.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                scope.launch { settingsRepo.setDeletionMode(DeletionMode.PERMANENT) }
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = settings.deletionMode == DeletionMode.PERMANENT,
-                            onClick = {
-                                scope.launch { settingsRepo.setDeletionMode(DeletionMode.PERMANENT) }
-                            },
-                        )
-                        Column {
-                            Text("Permanent Delete", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Erases file immediately and silently via All Files Access.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val modes = listOf(
+                        DeletionMode.TRASH to Pair("Trash (Recoverable)", "Moves to app trash folder silently. Recoverable for 30 days."),
+                        DeletionMode.PERMANENT to Pair("Permanent Delete", "Erases file immediately and silently via All Files Access.")
+                    )
+                    modes.forEach { (mode, details) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { scope.launch { settingsRepo.setDeletionMode(mode) } },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = settings.deletionMode == mode,
+                                onClick = { scope.launch { settingsRepo.setDeletionMode(mode) } },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(details.first, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(details.second, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
+                            }
                         }
                     }
                 }
@@ -182,13 +176,15 @@ fun SettingsScreen(
             item {
                 SettingsSection(title = "Feedback & Interactions") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text("Haptic Feedback", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Slider ticks and completion thud vibration", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Haptic Feedback", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Slider ticks and completion thud vibration", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,
@@ -212,18 +208,16 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    scope.launch { settingsRepo.setPillPosition(pos) }
-                                },
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { scope.launch { settingsRepo.setPillPosition(pos) } },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
                                 selected = settings.pillPosition == pos,
-                                onClick = {
-                                    scope.launch { settingsRepo.setPillPosition(pos) }
-                                },
+                                onClick = { scope.launch { settingsRepo.setPillPosition(pos) } },
                             )
-                            Text(label, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -235,19 +229,19 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showCalibration = true }
-                            .padding(vertical = 8.dp),
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { showCalibration = true },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text("Adjust Layout", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Margin, width, and alignment", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Adjust Layout", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Margin, width, and alignment", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = "Open Calibration",
-                            modifier = Modifier.height(16.dp),
+                            modifier = Modifier.height(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -260,6 +254,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .clickable {
                                 try {
                                     val intent = Intent(
@@ -271,19 +266,18 @@ fun SettingsScreen(
                                     val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                                     context.startActivity(intent)
                                 }
-                            }
-                            .padding(vertical = 8.dp),
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Unrestricted Battery Usage", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Exempt Memento from battery optimization to prevent background service kills after long idle periods", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Unrestricted Battery Usage", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Exempt Memento from battery optimization to prevent background service kills", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 18.sp)
                         }
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForwardIos,
                             contentDescription = "Battery Settings",
-                            modifier = Modifier.height(16.dp),
+                            modifier = Modifier.height(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -346,22 +340,34 @@ fun SettingsScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
+                                        .padding(14.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Accessibility Service Status", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            if (isConnected) "Active & Connected" else "Inactive (Tap to setup permission)",
-                                            fontSize = 12.sp,
-                                            color = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isConnected) Icons.Outlined.CheckCircle else Icons.Outlined.Warning,
+                                            contentDescription = null,
+                                            tint = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444),
+                                            modifier = Modifier.size(20.dp)
                                         )
+                                        Column {
+                                            Text("Accessibility Service Status", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                if (isConnected) "Active & Connected" else "Inactive (Tap to setup permission)",
+                                                fontSize = 12.sp,
+                                                color = if (isConnected) Color(0xFF22C55E) else Color(0xFFEF4444)
+                                            )
+                                        }
                                     }
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowForwardIos,
                                         contentDescription = "Accessibility Setup",
-                                        modifier = Modifier.height(16.dp),
+                                        modifier = Modifier.height(14.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -622,9 +628,22 @@ fun SettingsSection(
         Text(
             text = title,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp),
         )
-        content()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                content()
+            }
+        }
     }
 }

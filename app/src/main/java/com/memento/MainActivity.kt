@@ -10,9 +10,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,9 +167,9 @@ fun MementoNavHost() {
 
         // Custom Floating Navigation Bar
         val tabs = listOf(
-            Screen.DASHBOARD to R.drawable.ic_nav_home,
-            Screen.TRASH to R.drawable.ic_nav_trash,
-            Screen.SETTINGS to R.drawable.ic_nav_settings
+            Triple(Screen.DASHBOARD, R.drawable.ic_nav_home, "Home"),
+            Triple(Screen.TRASH, R.drawable.ic_nav_trash, "Trash"),
+            Triple(Screen.SETTINGS, R.drawable.ic_nav_settings, "Settings")
         )
         val selectedIndex = tabs.indexOfFirst { it.first == currentScreen }.coerceAtLeast(0)
 
@@ -197,16 +203,16 @@ fun MementoNavHost() {
                     .background(Color(0xFF1B12E7)) // Matches original logo's Blue
             )
 
-            // The Icons
+            // The Icons and Labels
             Row(modifier = Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { index, (screen, icon) ->
+                tabs.forEachIndexed { index, (screen, icon, label) ->
                     val isSelected = index == selectedIndex
                     val tint by animateColorAsState(
                         targetValue = if (isSelected) Color.White else Color(0xFF94A3B8),
                         label = "iconTint"
                     )
                     
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -214,13 +220,21 @@ fun MementoNavHost() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { currentScreen = screen },
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             painter = painterResource(id = icon),
-                            contentDescription = screen.name,
+                            contentDescription = label,
                             tint = tint,
-                            modifier = Modifier.size((tabWidth.value * 0.35f).dp.coerceAtMost(32.dp)) // Scale linearly but cap at 32dp
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = label,
+                            color = tint,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
