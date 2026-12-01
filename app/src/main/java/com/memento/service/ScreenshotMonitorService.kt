@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class ScreenshotMonitorService : Service() {
@@ -111,8 +112,10 @@ class ScreenshotMonitorService : Service() {
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                AppDiagnostics.log("Service", "Received ${intent?.action}, triggering MediaStore check")
+                AppDiagnostics.log("Service", "Received ${intent?.action}, triggering multi-stage MediaStore check")
                 serviceScope.launch {
+                    coordinator.onCheckMediaStore()
+                    delay(1500L)
                     coordinator.onCheckMediaStore()
                 }
             }

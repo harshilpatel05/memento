@@ -17,6 +17,7 @@ import com.memento.platform.storage.MediaStoreScreenshotDataSource
 import com.memento.ui.overlay.OverlayCallbacks
 import com.memento.ui.overlay.OverlayController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class ScreenshotDetectionCoordinator(
@@ -36,7 +37,8 @@ class ScreenshotDetectionCoordinator(
     suspend fun onCheckMediaStore() {
         val hasMedia = permissionChecker.hasMediaImagesAccess()
         val canOverlay = permissionChecker.canDrawOverlays()
-        AppDiagnostics.log("Coordinator", "Checking MediaStore (hasMediaAccess=$hasMedia, canDrawOverlays=$canOverlay)")
+        val checkTime = System.currentTimeMillis()
+        AppDiagnostics.log("Coordinator", "Checking MediaStore at $checkTime ms (hasMediaAccess=$hasMedia, canDrawOverlays=$canOverlay)")
 
         if (!hasMedia) {
             AppDiagnostics.log("Coordinator", "Aborted check: missing media permission")
@@ -53,8 +55,14 @@ class ScreenshotDetectionCoordinator(
         val excluded = screenshotDao.getAllExcludedMediaStoreIds().toSet()
         val active = screenshotDao.getAllActiveMediaStoreIds().toSet()
 
+        var hasPendingCandidate = false
         for (candidate in candidates) {
             val seen = seenCache.isSeen(candidate.mediaStoreId)
+
+            if (classifier.isScreenshotPath(candidate) && (candidate.isPending != 0 || candidate.sizeBytes <= 0L) && !seen) {
+                hasPendingCandidate = true
+            }
+
             val isScreenshot = classifier.isScreenshot(
                 candidate = candidate,
                 nowEpochMs = now,
@@ -71,6 +79,14 @@ class ScreenshotDetectionCoordinator(
                 seenCache.markSeen(candidate.mediaStoreId)
                 AppDiagnostics.log("Coordinator", "Triggering burst manager with candidate #${candidate.mediaStoreId}")
                 burstManager.onNewScreenshot(candidate, now)
+            }
+        }
+
+        if (hasPendingCandidate) {
+            AppDiagnostics.log("Coordinator", "Pending screenshot candidate detected; scheduling delayed re-check in 1.5s")
+            scope.launch {
+                delay(1500L)
+                onCheckMediaStore()
             }
         }
     }

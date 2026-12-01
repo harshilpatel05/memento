@@ -3,23 +3,9 @@ package com.memento.domain.detection
 import com.memento.core.model.ScreenshotCandidate
 
 class ScreenshotClassifier(
-    private val maxAgeMs: Long = 180_000L,
+    private val maxAgeMs: Long = 1_800_000L, // 30 minutes lookback window
 ) {
-    fun isScreenshot(
-        candidate: ScreenshotCandidate,
-        nowEpochMs: Long,
-        excludedIds: Set<Long> = emptySet(),
-        activeQueueIds: Set<Long> = emptySet(),
-    ): Boolean {
-        if (candidate.isPending != 0) return false
-        if (candidate.isTrashed != 0) return false
-        if (candidate.sizeBytes <= 0L) return false
-
-        // Check mime type (image only)
-        val mime = candidate.mimeType?.lowercase()
-        if (mime != null && !mime.startsWith("image/")) return false
-
-        // Filter out videos, downloads, camera folders, trash
+    fun isScreenshotPath(candidate: ScreenshotCandidate): Boolean {
         val relPath = candidate.relativePath.lowercase()
         val filePath = candidate.filePath.lowercase()
         val bucket = candidate.bucketDisplayName?.lowercase().orEmpty()
@@ -36,9 +22,7 @@ class ScreenshotClassifier(
             return false
         }
 
-        // Match screenshot heuristics across all OEM conventions:
-        // Samsung, Pixel, Xiaomi (MIUI/HyperOS), OnePlus/Oppo (ColorOS), Vivo, Motorola, Nothing
-        val isScreenshotPath = relPath.contains("screenshot") ||
+        return relPath.contains("screenshot") ||
             relPath.contains("screencap") ||
             filePath.contains("screenshot") ||
             filePath.contains("screencap") ||
@@ -49,10 +33,25 @@ class ScreenshotClassifier(
             name.startsWith("img_screen") ||
             name.startsWith("sc_") ||
             name.startsWith("capture_")
+    }
 
-        if (!isScreenshotPath) return false
+    fun isScreenshot(
+        candidate: ScreenshotCandidate,
+        nowEpochMs: Long,
+        excludedIds: Set<Long> = emptySet(),
+        activeQueueIds: Set<Long> = emptySet(),
+    ): Boolean {
+        if (candidate.isPending != 0) return false
+        if (candidate.isTrashed != 0) return false
+        if (candidate.sizeBytes <= 0L) return false
 
-        // Check age: allow up to 3 minutes or slight future clock skew
+        // Check mime type (image only)
+        val mime = candidate.mimeType?.lowercase()
+        if (mime != null && !mime.startsWith("image/")) return false
+
+        if (!isScreenshotPath(candidate)) return false
+
+        // Check age: allow up to 30 minutes or slight future clock skew
         val age = nowEpochMs - candidate.dateAddedEpochMs
         if (age < -60_000L || (maxAgeMs > 0 && age > maxAgeMs)) {
             return false

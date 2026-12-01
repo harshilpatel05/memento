@@ -20,7 +20,7 @@ class MediaStoreScreenshotObserver(
 
     override fun onChange(selfChange: Boolean, uri: Uri?) {
         super.onChange(selfChange, uri)
-        AppDiagnostics.log("Observer", "onChange fired! Uri: $uri")
+        AppDiagnostics.log("Observer", "onChange fired at ${System.currentTimeMillis()} ms! Uri: $uri")
         debounceJob?.cancel()
         debounceJob = scope.launch {
             delay(debounceMs)

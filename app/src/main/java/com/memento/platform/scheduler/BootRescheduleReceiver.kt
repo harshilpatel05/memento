@@ -24,6 +24,7 @@ class BootRescheduleReceiver : BroadcastReceiver() {
 
                 // If permissions allow, start the screenshot monitor service
                 if (app.container.permissionChecker.hasMediaImagesAccess()) {
+                    ScreenshotMonitorWorker.enqueuePeriodic(context)
                     ScreenshotMonitorService.start(context)
                     // Check MediaStore immediately on unlock to catch any screenshots taken while locked
                     app.container.screenshotDetectionCoordinator.onCheckMediaStore()
