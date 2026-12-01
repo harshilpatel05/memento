@@ -20,6 +20,7 @@ import com.memento.MementoApplication
 import com.memento.R
 import com.memento.domain.diagnostics.AppDiagnostics
 import com.memento.platform.notifications.AndroidNotificationDispatcher
+import com.memento.platform.storage.ScreenshotFileObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +56,7 @@ class ScreenshotMonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var imagesObserver: MediaStoreScreenshotObserver? = null
     private var filesObserver: MediaStoreScreenshotObserver? = null
+    private var fileObserver: ScreenshotFileObserver? = null
     private var unlockReceiver: BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -66,6 +68,16 @@ class ScreenshotMonitorService : Service() {
 
         val app = applicationContext as? MementoApplication ?: return
         val coordinator = app.container.screenshotDetectionCoordinator
+
+        val screenshotFileObs = ScreenshotFileObserver(
+            onScreenshotFileCreated = {
+                serviceScope.launch {
+                    coordinator.onCheckMediaStore()
+                }
+            }
+        )
+        fileObserver = screenshotFileObs
+        screenshotFileObs.startWatching()
 
         val observer = MediaStoreScreenshotObserver(
             scope = serviceScope,
@@ -181,6 +193,8 @@ class ScreenshotMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        fileObserver?.stopWatching()
+        fileObserver = null
         unlockReceiver?.let {
             try {
                 unregisterReceiver(it)

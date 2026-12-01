@@ -46,7 +46,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.memento.core.model.UserSettings
+import com.memento.platform.storage.ScreenCaptureCallbackBridge
 import com.memento.service.ScreenshotMonitorService
 import com.memento.ui.dashboard.DashboardScreen
 import com.memento.ui.dashboard.TrashScreen
@@ -56,6 +59,17 @@ import com.memento.ui.splash.SplashScreen
 import com.memento.ui.theme.MementoTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val screenCaptureBridge by lazy {
+        ScreenCaptureCallbackBridge(
+            onScreenCaptured = {
+                val app = application as MementoApplication
+                lifecycleScope.launch {
+                    app.container.screenshotDetectionCoordinator.onCheckMediaStore()
+                }
+            }
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +91,16 @@ class MainActivity : ComponentActivity() {
                 MementoNavHost()
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        screenCaptureBridge.register(this)
+    }
+
+    override fun onStop() {
+        screenCaptureBridge.unregister(this)
+        super.onStop()
     }
 }
 
