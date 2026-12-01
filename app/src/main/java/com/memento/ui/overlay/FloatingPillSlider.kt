@@ -376,95 +376,101 @@ fun FloatingPillSlider(
                     scaleX = thumbScale.value
                     scaleY = thumbScale.value
                 }
-                .size(thumbSizeDp)
-                .clip(CircleShape)
-                .background(Color(0xFFDCDCDC))
-                .pointerInput(Unit) {
-                    detectTapGestures {
-                        if (hapticsEnabled) hapticPerformer.performCompletionThud()
-                        animateExitAndInvoke { callbacks.onMarkTemporary() }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            isDragging = true
-                            coroutineScope.launch { thumbScale.animateTo(1.08f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
-                        },
-                        onDragEnd = {
-                            isDragging = false
-                            coroutineScope.launch { thumbScale.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 400f)) }
-                            if (dragProgress.value >= 0.75f) {
-                                coroutineScope.launch {
-                                    dragProgress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 200f))
-                                    if (hapticsEnabled) hapticPerformer.performCompletionThud()
-                                    animateExitAndInvoke { callbacks.onMarkTemporary() }
-                                }
-                            } else {
-                                coroutineScope.launch {
-                                    dragProgress.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 300f))
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                            coroutineScope.launch {
-                                thumbScale.animateTo(1f)
-                                dragProgress.animateTo(0f)
-                            }
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            isDragging = true
-                            coroutineScope.launch {
-                                val newProgress = (dragProgress.value + dragAmount / maxDragX).coerceIn(0f, 1f)
-                                dragProgress.snapTo(newProgress)
-
-                                val bucket = (newProgress * 4).toInt()
-                                if (bucket != lastHapticBucket) {
-                                    if (hapticsEnabled) hapticPerformer.performDragTick()
-                                    lastHapticBucket = bucket
-                                }
-                            }
-                        }
-                    )
-                },
+                .size(thumbSizeDp),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(24.dp)) {
-                val arrowPath = Path().apply {
-                    val midY = size.height / 2f
-                    moveTo(4.dp.toPx(), midY)
-                    lineTo(size.width - 4.dp.toPx(), midY)
-                    moveTo(size.width - 10.dp.toPx(), midY - 6.dp.toPx())
-                    lineTo(size.width - 4.dp.toPx(), midY)
-                    lineTo(size.width - 10.dp.toPx(), midY + 6.dp.toPx())
-                }
-                drawPath(
-                    path = arrowPath,
-                    color = Color(0xFF111315),
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
-                )
-            }
-        }
-
-        // Burst Count Badge if count > 1
-        if (screenshotCount > 1) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-4).dp, y = (-4).dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF0EA5E9))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(Color(0xFFDCDCDC))
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            if (hapticsEnabled) hapticPerformer.performCompletionThud()
+                            animateExitAndInvoke { callbacks.onMarkTemporary() }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                isDragging = true
+                                coroutineScope.launch { thumbScale.animateTo(1.08f, spring(dampingRatio = 0.6f, stiffness = 400f)) }
+                            },
+                            onDragEnd = {
+                                isDragging = false
+                                coroutineScope.launch { thumbScale.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 400f)) }
+                                if (dragProgress.value >= 0.75f) {
+                                    coroutineScope.launch {
+                                        dragProgress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 200f))
+                                        if (hapticsEnabled) hapticPerformer.performCompletionThud()
+                                        animateExitAndInvoke { callbacks.onMarkTemporary() }
+                                    }
+                                } else {
+                                    coroutineScope.launch {
+                                        dragProgress.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 300f))
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                coroutineScope.launch {
+                                    thumbScale.animateTo(1f)
+                                    dragProgress.animateTo(0f)
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                isDragging = true
+                                coroutineScope.launch {
+                                    val newProgress = (dragProgress.value + dragAmount / maxDragX).coerceIn(0f, 1f)
+                                    dragProgress.snapTo(newProgress)
+
+                                    val bucket = (newProgress * 4).toInt()
+                                    if (bucket != lastHapticBucket) {
+                                        if (hapticsEnabled) hapticPerformer.performDragTick()
+                                        lastHapticBucket = bucket
+                                    }
+                                }
+                            }
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "×$screenshotCount",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Canvas(modifier = Modifier.size(24.dp)) {
+                    val arrowPath = Path().apply {
+                        val midY = size.height / 2f
+                        moveTo(4.dp.toPx(), midY)
+                        lineTo(size.width - 4.dp.toPx(), midY)
+                        moveTo(size.width - 10.dp.toPx(), midY - 6.dp.toPx())
+                        lineTo(size.width - 4.dp.toPx(), midY)
+                        lineTo(size.width - 10.dp.toPx(), midY + 6.dp.toPx())
+                    }
+                    drawPath(
+                        path = arrowPath,
+                        color = Color(0xFF111315),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            }
+
+            // Burst Count Badge if count > 1
+            if (screenshotCount > 1) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 4.dp, y = (-2).dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF2563EB))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "×$screenshotCount",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
